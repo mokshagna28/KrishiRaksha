@@ -8,8 +8,12 @@ import os
 
 class Settings(BaseSettings):
     # Core Application Info
-    PROJECT_NAME: str = "KRISHIRAKSHA AI"
-    PROJECT_TITLE: str = "AI-Based Heavy Rainfall & Flood Risk Early Warning System for Indian Farmers"
+    PROJECT_NAME: str = "KrishiRaksha AI"
+    PROJECT_TITLE: str = (
+        "KrishiRaksha: An AI-Powered Integrated Smart Agriculture Platform for "
+        "Weather-Based Disaster Prediction, Farmer Early Warnings, Crop Protection "
+        "Recommendations, and Agricultural Marketplace"
+    )
     STUDENT_ROLL_NUMBER: str = ""
     ENVIRONMENT: str = "development"
     DEBUG: bool = True

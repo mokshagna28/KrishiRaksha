@@ -1,4 +1,4 @@
-// API Client for KRISHIRAKSHA AI
+// API Client for KrishiRaksha: An AI-Powered Integrated Smart Agriculture Platform for Weather-Based Disaster Prediction, Farmer Early Warnings, Crop Protection Recommendations, and Agricultural Marketplace
 
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -299,6 +299,51 @@ export async function executeStateBroadcast(payload: {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: 'Broadcast failed' }));
     throw new Error(err.detail || 'State broadcast failed');
+  }
+  return res.json();
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// AI PLANT DISEASE DETECTION & CROP RECOVERY ADVISOR (ONNX Vision Models)
+// ═══════════════════════════════════════════════════════════════════════
+
+export async function fetchDiseaseModelStatus() {
+  const res = await fetch(`${API_BASE}/api/disease/model-status`);
+  if (!res.ok) throw new Error('Failed to fetch plant disease model status');
+  return res.json();
+}
+
+export async function analyzePlantDisease(formData: FormData) {
+  const res = await fetch(`${API_BASE}/api/disease/analyze`, {
+    method: 'POST',
+    body: formData,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Plant disease analysis failed' }));
+    throw new Error(err.detail || 'Plant disease analysis failed');
+  }
+  return res.json();
+}
+
+export async function fetchDiseaseScans(farmerId?: number, cropName?: string, limit = 30) {
+  const params = new URLSearchParams();
+  if (farmerId) params.append('farmer_id', String(farmerId));
+  if (cropName) params.append('crop_name', cropName);
+  params.append('limit', String(limit));
+  const res = await fetch(`${API_BASE}/api/disease/scans?${params.toString()}`);
+  if (!res.ok) throw new Error('Failed to fetch plant scan history');
+  return res.json();
+}
+
+export async function loginAdmin(username: string, password: string) {
+  const res = await fetch(`${API_BASE}/api/auth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Invalid credentials' }));
+    throw new Error(err.detail || 'Login failed');
   }
   return res.json();
 }

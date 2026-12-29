@@ -374,3 +374,49 @@ class SellingRecommendation(Base):
     price_change_pct = Column(Float, nullable=False)
     model_version = Column(String(50), nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# EXTENSION 3 — AI PLANT DISEASE DETECTION & CROP RECOVERY ADVISOR
+# ══════════════════════════════════════════════════════════════════════════
+class PlantDiseaseScan(Base):
+    __tablename__ = "plant_disease_scans"
+
+    id = Column(Integer, primary_key=True, index=True)
+    farmer_id = Column(Integer, ForeignKey("farmers.id", ondelete="SET NULL"), nullable=True, index=True)
+    crop_name = Column(String(100), nullable=False, index=True)
+    growth_stage = Column(String(50), nullable=False)
+    plant_part = Column(String(50), default="Leaf", nullable=False)
+    symptoms_note = Column(Text, nullable=True)
+    location = Column(String(150), nullable=True)
+
+    # Stored image metadata (UUID filename inside uploads/disease_scans/)
+    image_filename = Column(String(255), nullable=True)
+    image_sha256 = Column(String(64), nullable=True)
+    image_mime_type = Column(String(50), nullable=True)
+
+    # AI Inference metadata
+    model_used = Column(String(150), nullable=False)
+    model_architecture = Column(String(100), nullable=False)
+    raw_predicted_label = Column(String(180), nullable=False)
+    detected_disease = Column(String(180), nullable=False, index=True)
+    detected_crop = Column(String(100), nullable=True)
+    health_status = Column(String(30), nullable=False, index=True)  # HEALTHY, INFECTED, INVALID_IMAGE, UNCERTAIN
+    confidence = Column(Float, nullable=False)  # 0.0 - 100.0 %
+    severity = Column(String(30), nullable=False)  # NONE, LOW, MODERATE, HIGH, SEVERE, UNKNOWN
+
+    # Detailed structured outputs (JSON encoded)
+    top_predictions_json = Column(Text, nullable=True)
+    visible_symptoms_json = Column(Text, nullable=True)
+    treatment_json = Column(Text, nullable=True)
+    recovery_json = Column(Text, nullable=True)
+    inference_time_ms = Column(Float, nullable=True)
+
+    is_saved = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False, index=True)
+
+    farmer = relationship("Farmer")
+
+    __table_args__ = (
+        Index("idx_disease_scan_crop_time", "crop_name", "created_at"),
+    )

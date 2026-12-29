@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { UserPlus, Users, Search, Phone, MapPin, Globe, Check, AlertCircle } from 'lucide-react';
 import { registerFarmer } from '../api';
+import { PROJECT_OFFICIAL_TITLE } from '../constants';
 
 interface FarmerRegistryTabProps {
   farmers: any[];
@@ -208,8 +209,13 @@ export const FarmerRegistryTab: React.FC<FarmerRegistryTabProps> = ({
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div style={{ padding: '20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800 }}>Register Farmer for Early Warnings</h3>
+            <div style={{ padding: '20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 800 }}>Farmer Registration — KrishiRaksha AI</h3>
+                <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '3px', lineHeight: 1.3 }}>
+                  {PROJECT_OFFICIAL_TITLE}
+                </p>
+              </div>
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>✕</button>
             </div>
 

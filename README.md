@@ -1,6 +1,6 @@
-# KRISHIRAKSHA AI (కృషీరక్ష / कृषिरक्षा)
+# KrishiRaksha: An AI-Powered Integrated Smart Agriculture Platform for Weather-Based Disaster Prediction, Farmer Early Warnings, Crop Protection Recommendations, and Agricultural Marketplace
 
-**AI-Based Heavy Rainfall & Flood Risk Early Warning System for Indian Farmers**  
+**Short Name:** KrishiRaksha AI (కృషీరక్ష / कृषिरक्षा)  
 **Degree:** B.Tech Final Year CSE Project
 
 ---

@@ -57,5 +57,8 @@ Desktop.ini
 $RECYCLE.BIN/
 .DS_Store
 
+# Uploaded scan photos
+uploads/
+
 # Tool wrapper
 powershell.cmd

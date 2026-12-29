@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { 
   AlertTriangle, CheckCircle, Droplets, MapPin, 
-  Wind, Thermometer, ShieldAlert, ArrowUpRight, Search, Filter, Info
+  Wind, Thermometer, ShieldAlert, ArrowUpRight, Search, Filter, Info, Sparkles
 } from 'lucide-react';
 import { fetchDistrictDetail } from '../api';
+import { PROJECT_OFFICIAL_TITLE } from '../constants';
 
 interface DashboardTabProps {
   systemStatus: any;
@@ -55,6 +56,33 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {/* Dashboard Welcome Section */}
+      <div className="glass-card" style={{
+        background: 'linear-gradient(135deg, rgba(2, 132, 199, 0.14) 0%, rgba(16, 185, 129, 0.12) 100%)',
+        border: '1px solid rgba(16, 185, 129, 0.28)',
+        padding: '20px 24px',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '16px',
+      }}>
+        <div style={{ maxWidth: '900px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+            <Sparkles size={16} color="#34d399" />
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Welcome to KrishiRaksha AI Smart Agriculture Dashboard
+            </span>
+          </div>
+          <h2 style={{ fontSize: '1.12rem', fontWeight: 800, color: '#f8fafc', lineHeight: 1.4 }}>
+            {PROJECT_OFFICIAL_TITLE}
+          </h2>
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '6px' }}>
+            Monitor real-time district rainfall &amp; flood risk, dispatch multilingual farmer alerts, scan plant leaves using AI camera disease detection, manage crop water intelligence, and explore the agricultural marketplace — all in separate integrated modules.
+          </p>
+        </div>
+      </div>
+
       {/* KPI Overview Tiles */}
       <div style={{
         display: 'grid',

@@ -246,7 +246,7 @@ export const MLStudioTab: React.FC<MLStudioTabProps> = ({ mlMetrics }) => {
               Logistic Regression provides a clear, interpretable, probabilistic baseline for classification. Features like 7-day accumulated rainfall and dew point depression are standardized using <code>StandardScaler</code> inside a scikit-learn <code>Pipeline</code>.
             </p>
             <p>
-              The probability output <code>predict_proba()</code> directly feeds into KRISHIRAKSHA AI's multi-factor Risk Engine, synthesizing ML probability, official IMD district warnings, and 7-day soil saturation levels.
+              The probability output <code>predict_proba()</code> directly feeds into KrishiRaksha AI's multi-factor Risk Engine, synthesizing ML probability, official IMD district warnings, and 7-day soil saturation levels.
             </p>
           </div>
         </div>

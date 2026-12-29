@@ -3,8 +3,9 @@ import { predictCropWater, fetchCropWaterModelStatus, fetchCropWaterFeatureImpor
 import {
   Droplets, Leaf, Thermometer, Wind, CloudRain, Activity, AlertTriangle,
   CheckCircle2, BarChart3, Brain, Sprout, FlaskConical, ShieldAlert,
-  Sparkles, Stethoscope, Pill, RefreshCw, ChevronRight, Info
+  Sparkles, Stethoscope, Pill, RefreshCw, ChevronRight, Info, Camera
 } from 'lucide-react';
+import { PlantDiseaseScanner } from './PlantDiseaseScanner';
 
 const CROPS = ['Rice', 'Cotton', 'Maize', 'Wheat', 'Sugarcane', 'Pulses', 'Tomato'];
 const STAGES = ['Sowing', 'Vegetative', 'Flowering', 'Harvesting'];
@@ -104,13 +105,13 @@ function ConfidenceGauge({ value }: { value: number }) {
   );
 }
 
-export function CropWaterTab() {
+export function CropWaterTab({ farmers = [] }: { farmers?: any[] }) {
   const [modelStatus, setModelStatus] = useState<any>(null);
   const [featureImportance, setFeatureImportance] = useState<Record<string, number>>({});
   const [prediction, setPrediction] = useState<PredictionResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeSubTab, setActiveSubTab] = useState<'advisor' | 'benchmarks'>('advisor');
+  const [activeSubTab, setActiveSubTab] = useState<'camera' | 'advisor' | 'benchmarks'>('camera');
   const [history, setHistory] = useState<PredictionResult[]>([]);
 
   // Inputs state
@@ -195,26 +196,35 @@ export function CropWaterTab() {
         </div>
 
         {/* Sub-tab Switcher */}
-        <div style={{ display: 'flex', gap: 8, background: 'rgba(15, 23, 42, 0.6)', padding: 4, borderRadius: 10, border: '1px solid var(--border-subtle)' }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', background: 'rgba(15, 23, 42, 0.6)', padding: 4, borderRadius: 10, border: '1px solid var(--border-subtle)' }}>
+          <button
+            onClick={() => setActiveSubTab('camera')}
+            className={`btn ${activeSubTab === 'camera' ? 'btn-emerald' : 'btn-secondary'}`}
+            style={{ padding: '8px 14px', fontSize: '0.8rem', borderRadius: 8, border: 'none' }}
+          >
+            <Camera size={14} /> AI Camera Disease Scan
+          </button>
           <button
             onClick={() => setActiveSubTab('advisor')}
-            className={`btn ${activeSubTab === 'advisor' ? 'btn-emerald' : ''}`}
-            style={{ padding: '8px 16px', fontSize: '0.82rem', borderRadius: 8 }}
+            className={`btn ${activeSubTab === 'advisor' ? 'btn-emerald' : 'btn-secondary'}`}
+            style={{ padding: '8px 14px', fontSize: '0.8rem', borderRadius: 8, border: 'none' }}
           >
-            <Brain size={14} /> Health Advisor
+            <Brain size={14} /> Water &amp; Stress Advisor
           </button>
           <button
             onClick={() => setActiveSubTab('benchmarks')}
-            className={`btn ${activeSubTab === 'benchmarks' ? 'btn-emerald' : ''}`}
-            style={{ padding: '8px 16px', fontSize: '0.82rem', borderRadius: 8 }}
+            className={`btn ${activeSubTab === 'benchmarks' ? 'btn-emerald' : 'btn-secondary'}`}
+            style={{ padding: '8px 14px', fontSize: '0.8rem', borderRadius: 8, border: 'none' }}
           >
-            <BarChart3 size={14} /> ML Model Benchmarks
+            <BarChart3 size={14} /> ML Benchmarks
           </button>
         </div>
       </div>
 
-      {activeSubTab === 'advisor' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: '380px 1fr', gap: 20 }}>
+      {activeSubTab === 'camera' ? (
+        <PlantDiseaseScanner farmers={farmers} defaultCrop={crop} defaultStage={stage} />
+      ) : activeSubTab === 'advisor' ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
           {/* ──── LEFT: Inputs Form Panel ──── */}
           <div>
             <div className="glass-card" style={{ position: 'sticky', top: 20 }}>

@@ -123,6 +123,7 @@ export const OutputDashboard: React.FC = () => {
     { icon: <Cloud size={16} />, name: 'Weather API (IMD)', status: system?.weather_api },
     { icon: <Database size={16} />, name: 'Database', status: system?.database },
     { icon: <Cpu size={16} />, name: 'ML Model (Rainfall)', status: system?.ml_model },
+    { icon: <Eye size={16} />, name: 'AI Plant Disease Detection (ONNX)', status: system?.plant_disease_ml },
     { icon: <Zap size={16} />, name: 'Crop Water ML', status: system?.crop_water_ml },
     { icon: <TrendingUp size={16} />, name: 'Marketplace ML', status: system?.marketplace_ml },
     { icon: <Activity size={16} />, name: 'MLflow Tracking', status: system?.mlflow },

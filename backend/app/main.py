@@ -1,15 +1,18 @@
 """
-KRISHIRAKSHA AI - FastAPI Application
-AI-Based Heavy Rainfall & Flood Risk Early Warning System for Indian Farmers
+KrishiRaksha: An AI-Powered Integrated Smart Agriculture Platform for
+Weather-Based Disaster Prediction, Farmer Early Warnings, Crop Protection
+Recommendations, and Agricultural Marketplace
 """
 
 import json
 import logging
 import os
+import uuid
 from datetime import datetime, timedelta
 from typing import List, Optional
 
-from fastapi import FastAPI, Depends, HTTPException, status, Query, BackgroundTasks
+from fastapi import FastAPI, Depends, HTTPException, status, Query, BackgroundTasks, UploadFile, File, Form
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -21,7 +24,7 @@ from backend.app.database import engine, get_db, Base
 from backend.app.models.models import (
     State, District, Farmer, WeatherObservation, WeatherForecast,
     OfficialWarning, Prediction, RiskAssessment, Alert, SmsMessage,
-    SmsTemplate, ModelVersion, SystemLog, AdminUser
+    SmsTemplate, ModelVersion, SystemLog, AdminUser, PlantDiseaseScan
 )
 from backend.app.schemas.schemas import (
     Token, LoginRequest, FarmerCreate, FarmerUpdate, FarmerOut,
@@ -42,6 +45,8 @@ from backend.ml.predict import predict_heavy_rain_risk
 from backend.ml.model_registry import model_registry
 from backend.ml.crop_water.predict import crop_water_predictor
 from backend.ml.marketplace.predict import marketplace_predictor
+from backend.ml.plant_disease.predictor import plant_disease_predictor
+from backend.ml.plant_disease.report_generator import generate_disease_report_pdf
 from backend.app.seed import seed_database
 
 logging.basicConfig(level=logging.INFO)
@@ -148,6 +153,8 @@ def system_status(db: Session = Depends(get_db)):
         "crop_water_status": crop_water_status,
         "crop_water_version": crop_water_meta.get("version", "N/A") if crop_water_meta else "N/A",
         "marketplace_ml": "READY" if marketplace_predictor.is_ready() else "NOT_TRAINED",
+        "plant_disease_ml": plant_disease_predictor.get_status()["status"],
+        "plant_disease_scans_count": db.query(PlantDiseaseScan).count(),
         "mlflow": mlflow_status,
         "sms_gateway": sms_cfg["gateway_status"],
         "dlt": dlt_status,
@@ -1299,7 +1306,254 @@ def market_supported_options():
 # â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # FRONTEND SPA SERVING
 # â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-from fastapi.responses import FileResponse
+# ══════════════════════════════════════════════════════════════════════════
+# AI PLANT DISEASE DETECTION & CROP RECOVERY ADVISOR (ONNX Vision Models)
+# ══════════════════════════════════════════════════════════════════════════
+DISEASE_UPLOADS_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "uploads", "disease_scans")
+)
+os.makedirs(DISEASE_UPLOADS_DIR, exist_ok=True)
+ALLOWED_IMAGE_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+}
+MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+def _serialize_scan(s: PlantDiseaseScan, farmer_name: Optional[str] = None, include_details: bool = True) -> dict:
+    data = {
+        "id": s.id,
+        "scan_id": s.id,
+        "farmer_id": s.farmer_id,
+        "farmer_name": farmer_name,
+        "crop_name": s.crop_name,
+        "detected_crop": s.detected_crop,
+        "growth_stage": s.growth_stage,
+        "plant_part": s.plant_part,
+        "symptoms_note": s.symptoms_note,
+        "location": s.location,
+        "image_url": f"/api/disease/scans/{s.id}/image" if s.image_filename else None,
+        "report_url": f"/api/disease/scans/{s.id}/report",
+        "model_used": s.model_used,
+        "model_architecture": s.model_architecture,
+        "raw_predicted_label": s.raw_predicted_label,
+        "detected_disease": s.detected_disease,
+        "health_status": s.health_status,
+        "is_healthy": s.health_status == "HEALTHY",
+        "confidence": s.confidence,
+        "severity": s.severity,
+        "inference_time_ms": s.inference_time_ms,
+        "is_saved": s.is_saved,
+        "created_at": s.created_at,
+    }
+    if include_details:
+        data["top_predictions"] = json.loads(s.top_predictions_json) if s.top_predictions_json else []
+        data["visible_symptoms"] = json.loads(s.visible_symptoms_json) if s.visible_symptoms_json else []
+        data["treatment"] = json.loads(s.treatment_json) if s.treatment_json else {}
+        data["recovery"] = json.loads(s.recovery_json) if s.recovery_json else {}
+    return data
+
+
+@app.get("/api/disease/model-status", tags=["AI Plant Disease Detection"])
+def disease_model_status():
+    """Returns status, architectures, sizes, datasets, and supported crops for the ONNX vision models."""
+    return plant_disease_predictor.get_status()
+
+
+@app.post("/api/disease/analyze", tags=["AI Plant Disease Detection"])
+async def analyze_plant_disease(
+    image: UploadFile = File(..., description="Captured or uploaded plant leaf photo (JPEG/PNG/WebP, max 10 MB)"),
+    crop_name: str = Form("Rice"),
+    growth_stage: str = Form("Vegetative"),
+    plant_part: str = Form("Leaf"),
+    symptoms_note: Optional[str] = Form(None),
+    location: Optional[str] = Form(None),
+    farmer_id: Optional[int] = Form(None),
+    save_to_history: bool = Form(True),
+    db: Session = Depends(get_db),
+):
+    """
+    Runs genuine ONNX neural-network image classification on the uploaded plant photo,
+    estimates advisory visual severity, attaches verified agricultural treatment & safety
+    recommendations, and optionally saves the scan record and image to history.
+    """
+    content_type = (image.content_type or "").lower().strip()
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        ext_guess = os.path.splitext(image.filename or "")[1].lower()
+        if ext_guess not in {".jpg", ".jpeg", ".png", ".webp"}:
+            raise HTTPException(
+                status_code=400,
+                detail="Unsupported file type. Please upload a JPEG, PNG, or WebP plant image.",
+            )
+        ext = ".jpg" if ext_guess == ".jpeg" else ext_guess
+        mime_to_store = f"image/{ext.lstrip('.').replace('jpg', 'jpeg')}"
+    else:
+        ext = ALLOWED_IMAGE_TYPES[content_type]
+        mime_to_store = content_type
+
+    image_bytes = await image.read()
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Image too large. Maximum allowed size is 10 MB.")
+
+    linked_farmer_name: Optional[str] = None
+    valid_farmer_id: Optional[int] = None
+    if farmer_id is not None:
+        farmer_obj = db.query(Farmer).filter(Farmer.id == farmer_id).first()
+        if farmer_obj:
+            valid_farmer_id = farmer_obj.id
+            linked_farmer_name = farmer_obj.full_name
+
+    try:
+        result = plant_disease_predictor.predict(
+            image_bytes=image_bytes,
+            crop_name=crop_name,
+            growth_stage=growth_stage,
+            plant_part=plant_part,
+            symptoms_note=symptoms_note,
+            location=location,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except RuntimeError as re_err:
+        raise HTTPException(status_code=503, detail=str(re_err))
+    except Exception as exc:
+        logger.exception("Plant disease inference error: %s", exc)
+        raise HTTPException(status_code=500, detail=f"AI disease analysis failed: {type(exc).__name__}")
+
+    if save_to_history:
+        safe_filename = f"{uuid.uuid4().hex}{ext}"
+        full_img_path = os.path.join(DISEASE_UPLOADS_DIR, safe_filename)
+        try:
+            with open(full_img_path, "wb") as f:
+                f.write(image_bytes)
+        except Exception as io_err:
+            logger.warning("Could not save scan image to disk: %s", io_err)
+            safe_filename = None
+
+        scan_record = PlantDiseaseScan(
+            farmer_id=valid_farmer_id,
+            crop_name=result["crop_name"],
+            detected_crop=result["detected_crop"],
+            growth_stage=growth_stage,
+            plant_part=plant_part,
+            symptoms_note=symptoms_note,
+            location=location,
+            image_filename=safe_filename,
+            image_sha256=result["image_info"]["sha256"],
+            image_mime_type=mime_to_store,
+            model_used=result["model_used"],
+            model_architecture=result["model_architecture"],
+            raw_predicted_label=result["raw_predicted_label"],
+            detected_disease=result["detected_disease"],
+            health_status=result["health_status"],
+            confidence=result["confidence"],
+            severity=result["severity"],
+            top_predictions_json=json.dumps(result["top_predictions"]),
+            visible_symptoms_json=json.dumps(result["visible_symptoms"]),
+            treatment_json=json.dumps(result["treatment"]),
+            recovery_json=json.dumps(result["recovery"]),
+            inference_time_ms=result["inference_time_ms"],
+            is_saved=True,
+        )
+        db.add(scan_record)
+        db.commit()
+        db.refresh(scan_record)
+
+        result["id"] = scan_record.id
+        result["scan_id"] = scan_record.id
+        result["farmer_id"] = valid_farmer_id
+        result["farmer_name"] = linked_farmer_name
+        result["image_url"] = f"/api/disease/scans/{scan_record.id}/image" if safe_filename else None
+        result["report_url"] = f"/api/disease/scans/{scan_record.id}/report"
+        result["is_saved"] = True
+        result["created_at"] = scan_record.created_at
+    else:
+        result["scan_id"] = None
+        result["is_saved"] = False
+
+    return result
+
+
+@app.get("/api/disease/scans", tags=["AI Plant Disease Detection"])
+def list_disease_scans(
+    farmer_id: Optional[int] = None,
+    crop_name: Optional[str] = None,
+    limit: int = Query(default=30, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """List saved plant disease scan history, most recent first."""
+    q = db.query(PlantDiseaseScan)
+    if farmer_id is not None:
+        q = q.filter(PlantDiseaseScan.farmer_id == farmer_id)
+    if crop_name:
+        q = q.filter(PlantDiseaseScan.crop_name.ilike(f"%{crop_name}%"))
+    scans = q.order_by(PlantDiseaseScan.created_at.desc()).limit(limit).all()
+
+    farmer_map = {}
+    farmer_ids = {s.farmer_id for s in scans if s.farmer_id is not None}
+    if farmer_ids:
+        for fr in db.query(Farmer).filter(Farmer.id.in_(farmer_ids)).all():
+            farmer_map[fr.id] = fr.full_name
+
+    return [_serialize_scan(s, farmer_name=farmer_map.get(s.farmer_id), include_details=True) for s in scans]
+
+
+@app.get("/api/disease/scans/{scan_id}", tags=["AI Plant Disease Detection"])
+def get_disease_scan(scan_id: int, db: Session = Depends(get_db)):
+    """Retrieve full details for a single saved plant disease scan."""
+    scan = db.query(PlantDiseaseScan).filter(PlantDiseaseScan.id == scan_id).first()
+    if not scan:
+        raise HTTPException(status_code=404, detail="Scan record not found")
+    farmer_name = None
+    if scan.farmer_id:
+        fr = db.query(Farmer).filter(Farmer.id == scan.farmer_id).first()
+        farmer_name = fr.full_name if fr else None
+    return _serialize_scan(scan, farmer_name=farmer_name, include_details=True)
+
+
+@app.get("/api/disease/scans/{scan_id}/image", tags=["AI Plant Disease Detection"])
+def get_disease_scan_image(scan_id: int, db: Session = Depends(get_db)):
+    """Securely serve the saved plant scan photograph."""
+    scan = db.query(PlantDiseaseScan).filter(PlantDiseaseScan.id == scan_id).first()
+    if not scan or not scan.image_filename:
+        raise HTTPException(status_code=404, detail="Scan image not found")
+    safe_name = os.path.basename(scan.image_filename)
+    img_path = os.path.abspath(os.path.join(DISEASE_UPLOADS_DIR, safe_name))
+    if not img_path.startswith(DISEASE_UPLOADS_DIR) or not os.path.isfile(img_path):
+        raise HTTPException(status_code=404, detail="Scan image file missing")
+    return FileResponse(img_path, media_type=scan.image_mime_type or "image/jpeg")
+
+
+@app.get("/api/disease/scans/{scan_id}/report", tags=["AI Plant Disease Detection"])
+def download_disease_scan_report(scan_id: int, db: Session = Depends(get_db)):
+    """Generate and download a PDF disease & treatment report for a saved scan."""
+    scan = db.query(PlantDiseaseScan).filter(PlantDiseaseScan.id == scan_id).first()
+    if not scan:
+        raise HTTPException(status_code=404, detail="Scan record not found")
+    farmer_name = None
+    if scan.farmer_id:
+        fr = db.query(Farmer).filter(Farmer.id == scan.farmer_id).first()
+        farmer_name = fr.full_name if fr else None
+
+    img_path = None
+    if scan.image_filename:
+        safe_name = os.path.basename(scan.image_filename)
+        candidate = os.path.abspath(os.path.join(DISEASE_UPLOADS_DIR, safe_name))
+        if candidate.startswith(DISEASE_UPLOADS_DIR) and os.path.isfile(candidate):
+            img_path = candidate
+
+    pdf_bytes = generate_disease_report_pdf(scan, farmer_name=farmer_name, image_path=img_path)
+    filename = f"KrishiRaksha_Disease_Report_{scan.id}_{scan.crop_name.replace(' ', '_')}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
 
 frontend_dist = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist"))
 if os.path.exists(frontend_dist):

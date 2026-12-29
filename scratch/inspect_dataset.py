@@ -1,0 +1,15 @@
+import pandas as pd
+
+df = pd.read_csv('data/historical/historical_rainfall_samples.csv')
+heavy = (df['rainfall'] >= 64.5).sum()
+print('Total records:', len(df))
+print('Heavy rain events (>=64.5mm):', heavy)
+print('Normal events:', len(df) - heavy)
+print('Heavy rain ratio:', round(heavy/len(df)*100, 2), '%')
+print()
+print('Unique states:', df['state'].nunique())
+print('Unique districts:', df['district'].nunique())
+print()
+print('States:', sorted(df['state'].unique()))
+print()
+print('Date range:', df['date'].min(), 'to', df['date'].max())
